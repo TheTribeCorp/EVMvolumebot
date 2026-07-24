@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "LadyChain Volume Bot"
+version = "1.0.0"
+id = "artifacts/volume-bot"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22214
+
+[services.development]
+run = "pnpm --filter @workspace/volume-bot run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/volume-bot", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/volume-bot/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22214"
+BASE_PATH = "/"

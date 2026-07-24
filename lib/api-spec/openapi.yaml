@@ -3,20 +3,29 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: LadyChain Volume Bot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: bot
+    description: Bot control and status
+  - name: tokens
+    description: Token management
+  - name: wallets
+    description: Wallet management
+  - name: transactions
+    description: Transaction history
+  - name: stats
+    description: Volume and market statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,283 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bot/status:
+    get:
+      operationId: getBotStatus
+      tags: [bot]
+      summary: Get bot running status
+      responses:
+        "200":
+          description: Bot status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
+  /bot/start:
+    post:
+      operationId: startBot
+      tags: [bot]
+      summary: Start the volume bot
+      responses:
+        "200":
+          description: Bot started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
+  /bot/stop:
+    post:
+      operationId: stopBot
+      tags: [bot]
+      summary: Stop the volume bot
+      responses:
+        "200":
+          description: Bot stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
+  /bot/config:
+    get:
+      operationId: getBotConfig
+      tags: [bot]
+      summary: Get current bot configuration
+      responses:
+        "200":
+          description: Bot configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+    put:
+      operationId: updateBotConfig
+      tags: [bot]
+      summary: Update bot configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotConfigInput"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+
+  /tokens:
+    get:
+      operationId: listTokens
+      tags: [tokens]
+      summary: List all configured tokens
+      responses:
+        "200":
+          description: List of tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Token"
+    post:
+      operationId: addToken
+      tags: [tokens]
+      summary: Add a token to volume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenInput"
+      responses:
+        "201":
+          description: Token added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+
+  /tokens/{id}:
+    patch:
+      operationId: updateToken
+      tags: [tokens]
+      summary: Update token settings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenUpdate"
+      responses:
+        "200":
+          description: Updated token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+    delete:
+      operationId: removeToken
+      tags: [tokens]
+      summary: Remove a token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /wallets:
+    get:
+      operationId: listWallets
+      tags: [wallets]
+      summary: List all wallets
+      responses:
+        "200":
+          description: Wallets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Wallet"
+    post:
+      operationId: addWallet
+      tags: [wallets]
+      summary: Add a wallet by private key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletInput"
+      responses:
+        "201":
+          description: Wallet added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallets/{id}:
+    delete:
+      operationId: removeWallet
+      tags: [wallets]
+      summary: Remove a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /wallets/{id}/balance:
+    get:
+      operationId: getWalletBalance
+      tags: [wallets]
+      summary: Get LADY balance for a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Wallet balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletBalance"
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List transaction history
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: tokenId
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Get aggregated volume and market stats
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+
+  /stats/chart:
+    get:
+      operationId: getStatsChart
+      tags: [stats]
+      summary: Get time-series volume data for charting
+      parameters:
+        - name: hours
+          in: query
+          schema:
+            type: integer
+            default: 24
+        - name: tokenId
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Chart data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChartPoint"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +320,295 @@ components:
       required:
         - status
 
+    BotStatus:
+      type: object
+      properties:
+        running:
+          type: boolean
+        startedAt:
+          type: ["string", "null"]
+        activeSessions:
+          type: integer
+        totalTradesThisSession:
+          type: integer
+        errorMessage:
+          type: ["string", "null"]
+      required:
+        - running
+        - startedAt
+        - activeSessions
+        - totalTradesThisSession
+        - errorMessage
+
+    BotConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        ladyBudgetPerCycle:
+          type: string
+          description: Amount of LADY to use per trade cycle
+        minTradeAmount:
+          type: string
+          description: Minimum LADY per trade
+        maxTradeAmount:
+          type: string
+          description: Maximum LADY per trade
+        tradeIntervalSeconds:
+          type: integer
+          description: Seconds between trade cycles
+        slippageTolerance:
+          type: integer
+          description: Slippage in basis points (e.g. 100 = 1%)
+        marketCapTarget:
+          type: ["string", "null"]
+          description: Target market cap in USD
+        volumeTarget:
+          type: ["string", "null"]
+          description: Target 24h volume in USD
+        routerVersion:
+          type: string
+          enum: [v2, v2alt, v3]
+        updatedAt:
+          type: string
+      required:
+        - id
+        - ladyBudgetPerCycle
+        - minTradeAmount
+        - maxTradeAmount
+        - tradeIntervalSeconds
+        - slippageTolerance
+        - marketCapTarget
+        - volumeTarget
+        - routerVersion
+        - updatedAt
+
+    BotConfigInput:
+      type: object
+      properties:
+        ladyBudgetPerCycle:
+          type: string
+        minTradeAmount:
+          type: string
+        maxTradeAmount:
+          type: string
+        tradeIntervalSeconds:
+          type: integer
+        slippageTolerance:
+          type: integer
+        marketCapTarget:
+          type: ["string", "null"]
+        volumeTarget:
+          type: ["string", "null"]
+        routerVersion:
+          type: string
+          enum: [v2, v2alt, v3]
+
+    Token:
+      type: object
+      properties:
+        id:
+          type: integer
+        address:
+          type: string
+        symbol:
+          type: string
+        name:
+          type: string
+        decimals:
+          type: integer
+        active:
+          type: boolean
+        totalVolumeGenerated:
+          type: string
+        totalTrades:
+          type: integer
+        lastPrice:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - address
+        - symbol
+        - name
+        - decimals
+        - active
+        - totalVolumeGenerated
+        - totalTrades
+        - lastPrice
+        - createdAt
+
+    TokenInput:
+      type: object
+      properties:
+        address:
+          type: string
+        symbol:
+          type: string
+        name:
+          type: string
+        decimals:
+          type: integer
+          default: 18
+      required:
+        - address
+        - symbol
+        - name
+
+    TokenUpdate:
+      type: object
+      properties:
+        active:
+          type: boolean
+        symbol:
+          type: string
+        name:
+          type: string
+
+    Wallet:
+      type: object
+      properties:
+        id:
+          type: integer
+        address:
+          type: string
+        label:
+          type: ["string", "null"]
+        active:
+          type: boolean
+        totalTradesExecuted:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - address
+        - label
+        - active
+        - totalTradesExecuted
+        - createdAt
+
+    WalletInput:
+      type: object
+      properties:
+        privateKey:
+          type: string
+        label:
+          type: ["string", "null"]
+      required:
+        - privateKey
+
+    WalletBalance:
+      type: object
+      properties:
+        address:
+          type: string
+        ladyBalance:
+          type: string
+        nativeBalance:
+          type: string
+      required:
+        - address
+        - ladyBalance
+        - nativeBalance
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        txHash:
+          type: string
+        tokenId:
+          type: integer
+        tokenAddress:
+          type: string
+        tokenSymbol:
+          type: string
+        walletAddress:
+          type: string
+        type:
+          type: string
+          enum: [buy, sell]
+        amountIn:
+          type: string
+        amountOut:
+          type: string
+        volumeUsd:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, confirmed, failed]
+        errorMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - txHash
+        - tokenId
+        - tokenAddress
+        - tokenSymbol
+        - walletAddress
+        - type
+        - amountIn
+        - amountOut
+        - volumeUsd
+        - status
+        - errorMessage
+        - createdAt
+
+    StatsSummary:
+      type: object
+      properties:
+        totalVolumeUsd:
+          type: string
+        totalTrades:
+          type: integer
+        successfulTrades:
+          type: integer
+        failedTrades:
+          type: integer
+        activeTokens:
+          type: integer
+        activeWallets:
+          type: integer
+        volume24hUsd:
+          type: string
+        trades24h:
+          type: integer
+        estimatedMarketCapUsd:
+          type: ["string", "null"]
+      required:
+        - totalVolumeUsd
+        - totalTrades
+        - successfulTrades
+        - failedTrades
+        - activeTokens
+        - activeWallets
+        - volume24hUsd
+        - trades24h
+        - estimatedMarketCapUsd
+
+    ChartPoint:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        volumeUsd:
+          type: string
+        tradeCount:
+          type: integer
+      required:
+        - timestamp
+        - volumeUsd
+        - tradeCount
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
