@@ -25,6 +25,7 @@ export const CONTRACTS = {
 
 // Minimal ABI for Uniswap V2 Router
 export const V2_ROUTER_ABI = [
+  // Standard swaps (no fee-on-transfer support)
   {
     name: "swapExactETHForTokens",
     type: "function",
@@ -49,6 +50,32 @@ export const V2_ROUTER_ABI = [
       { name: "deadline", type: "uint256" },
     ],
     outputs: [{ name: "amounts", type: "uint256[]" }],
+  },
+  // Fee-on-transfer supporting swaps — use these for tokens with transfer taxes
+  {
+    name: "swapExactETHForTokensSupportingFeeOnTransferTokens",
+    type: "function",
+    stateMutability: "payable",
+    inputs: [
+      { name: "amountOutMin", type: "uint256" },
+      { name: "path", type: "address[]" },
+      { name: "to", type: "address" },
+      { name: "deadline", type: "uint256" },
+    ],
+    outputs: [],
+  },
+  {
+    name: "swapExactTokensForETHSupportingFeeOnTransferTokens",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "amountIn", type: "uint256" },
+      { name: "amountOutMin", type: "uint256" },
+      { name: "path", type: "address[]" },
+      { name: "to", type: "address" },
+      { name: "deadline", type: "uint256" },
+    ],
+    outputs: [],
   },
   {
     name: "getAmountsOut",

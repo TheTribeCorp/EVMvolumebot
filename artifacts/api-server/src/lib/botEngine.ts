@@ -133,8 +133,8 @@ async function runCycle(): Promise<void> {
   const amount = min + Math.random() * (max - min);
   const amountWei = ethers.parseEther(amount.toFixed(6));
 
-  const deadline = Math.floor(Date.now() / 1000) + 300; // 5 min deadline
-  const slippageBps = config.slippageTolerance;
+  // 5-min deadline, refreshed per-tx
+  const deadline = () => Math.floor(Date.now() / 1000) + 300;
   const path = [CONTRACTS.wlady, token.address];
   const reversePath = [token.address, CONTRACTS.wlady];
 
@@ -142,20 +142,18 @@ async function runCycle(): Promise<void> {
 
   try {
     // ── BUY: LADY → Token ─────────────────────────────────────────────────
-    let buyTxHash = "pending";
-    let buyAmountOut = "0";
+    // Snapshot balance before so we can compute actual received amount
+    // regardless of any token transfer fee.
+    const balanceBefore = await (tokenContract as any).balanceOf(signer.address) as bigint;
+
+    let buyTxHash = "pending_buy";
+    let buySuccess = false;
 
     try {
-      // Estimate output
-      const buyAmountsOut = await (router as any).getAmountsOut(amountWei, path);
-      const expectedOut = buyAmountsOut[1] as bigint;
-      const amountOutMin =
-        expectedOut - (expectedOut * BigInt(slippageBps)) / BigInt(10000);
-
       const [buyTxRecord] = await db
         .insert(transactionsTable)
         .values({
-          txHash: "pending",
+          txHash: buyTxHash,
           tokenId: token.id,
           tokenAddress: token.address,
           tokenSymbol: token.symbol,
@@ -169,85 +167,90 @@ async function runCycle(): Promise<void> {
         })
         .returning();
 
-      const buyTx = await (router as any).swapExactETHForTokens(
-        amountOutMin,
+      // Use the fee-on-transfer variant: it measures actual received
+      // tokens rather than declared amountIn, preventing UniswapV2: K.
+      // amountOutMin = 0 — volume bot priority is cycle completion, not
+      // price optimisation.
+      const buyTx = await (router as any).swapExactETHForTokensSupportingFeeOnTransferTokens(
+        0n,          // amountOutMin
         path,
         signer.address,
-        deadline,
-        { value: amountWei }
+        deadline(),
+        { value: amountWei },
       );
 
       buyTxHash = buyTx.hash;
       const buyReceipt = await buyTx.wait();
-      buyAmountOut = ethers.formatUnits(expectedOut, token.decimals);
+
+      const balanceAfter = await (tokenContract as any).balanceOf(signer.address) as bigint;
+      const received = balanceAfter - balanceBefore;
+      const buyAmountOut = ethers.formatUnits(received > 0n ? received : 0n, token.decimals);
+
+      const confirmed = buyReceipt && buyReceipt.status === 1;
+      buySuccess = confirmed && received > 0n;
 
       await db
         .update(transactionsTable)
         .set({
           txHash: buyTxHash,
           amountOut: buyAmountOut,
-          status: buyReceipt.status === 1 ? "confirmed" : "failed",
+          status: confirmed ? "confirmed" : "failed",
           volumeUsd: amount.toFixed(4),
         })
         .where(eq(transactionsTable.id, buyTxRecord.id));
 
-      if (buyReceipt.status === 1) {
+      if (buySuccess) {
         state.totalTradesThisSession++;
-        logger.info({ txHash: buyTxHash, token: token.symbol, amount }, "Buy confirmed");
+        logger.info({ txHash: buyTxHash, token: token.symbol, amount, received: buyAmountOut }, "Buy confirmed");
       }
     } catch (err: any) {
       logger.error({ err, token: token.symbol }, "Buy failed");
-      await db.insert(transactionsTable).values({
-        txHash: buyTxHash,
-        tokenId: token.id,
-        tokenAddress: token.address,
-        tokenSymbol: token.symbol,
-        walletAddress: walletRow.address,
-        type: "buy",
-        amountIn: ethers.formatEther(amountWei),
-        amountOut: "0",
-        volumeUsd: null,
-        status: "failed",
-        errorMessage: err.message?.substring(0, 500) ?? "Unknown error",
-      });
+      await db
+        .update(transactionsTable)
+        .set({
+          txHash: buyTxHash,
+          status: "failed",
+          errorMessage: (err.shortMessage ?? err.message ?? "Unknown error").substring(0, 500),
+        })
+        .where(
+          and(
+            eq(transactionsTable.walletAddress, walletRow.address),
+            eq(transactionsTable.type, "buy"),
+            eq(transactionsTable.status, "pending"),
+          ),
+        );
     }
 
     // Small pause between buy and sell
     await sleep(2000 + Math.random() * 3000);
 
-    if (!state.running) {
-      state.activeSessions--;
-      return;
-    }
+    if (!state.running) return;
 
     // ── SELL: Token → LADY ────────────────────────────────────────────────
+    // Always attempt to sell the full token balance — this also sweeps any
+    // tokens left over from a previous failed sell cycle.
     try {
       const tokenBalance = await (tokenContract as any).balanceOf(signer.address) as bigint;
 
       if (tokenBalance === 0n) {
-        state.activeSessions--;
+        logger.warn({ token: token.symbol, wallet: walletRow.address }, "Sell skipped — zero balance");
         return;
       }
 
-      // Approve router to spend tokens
+      // Ensure the router is approved for the full balance
       const allowance = await (tokenContract as any).allowance(signer.address, routerAddress) as bigint;
       if (allowance < tokenBalance) {
-        const approveTx = await (tokenContract as any).approve(
-          routerAddress,
-          ethers.MaxUint256
-        );
+        const approveTx = await (tokenContract as any).approve(routerAddress, ethers.MaxUint256);
         await approveTx.wait();
+        logger.info({ token: token.symbol }, "Approval confirmed");
       }
 
-      const sellAmountsOut = await (router as any).getAmountsOut(tokenBalance, reversePath);
-      const expectedSellOut = sellAmountsOut[1] as bigint;
-      const sellAmountOutMin =
-        expectedSellOut - (expectedSellOut * BigInt(slippageBps)) / BigInt(10000);
+      const nativeBalanceBefore = await provider.getBalance(signer.address);
 
       const [sellTxRecord] = await db
         .insert(transactionsTable)
         .values({
-          txHash: "pending",
+          txHash: "pending_sell",
           tokenId: token.id,
           tokenAddress: token.address,
           tokenSymbol: token.symbol,
@@ -261,54 +264,72 @@ async function runCycle(): Promise<void> {
         })
         .returning();
 
-      const sellTx = await (router as any).swapExactTokensForETH(
+      // Use fee-on-transfer variant for the sell too — handles tokens that
+      // deduct a fee during transferFrom (pair ← router), which is exactly
+      // what causes UniswapV2: K on regular swapExactTokensForETH.
+      // amountOutMin = 0: any LADY back is better than a stuck token balance.
+      const sellTx = await (router as any).swapExactTokensForETHSupportingFeeOnTransferTokens(
         tokenBalance,
-        sellAmountOutMin,
+        0n,          // amountOutMin
         reversePath,
         signer.address,
-        deadline
+        deadline(),
       );
 
       const sellReceipt = await sellTx.wait();
-      const sellOut = ethers.formatEther(expectedSellOut);
+      const nativeBalanceAfter = await provider.getBalance(signer.address);
+
+      // Actual LADY recovered = balance delta (minus gas, but close enough)
+      const ladyRecovered = nativeBalanceAfter > nativeBalanceBefore
+        ? nativeBalanceAfter - nativeBalanceBefore
+        : 0n;
+      const sellOut = ethers.formatEther(ladyRecovered);
+
+      const sellConfirmed = sellReceipt && sellReceipt.status === 1;
 
       await db
         .update(transactionsTable)
         .set({
           txHash: sellTx.hash,
           amountOut: sellOut,
-          status: sellReceipt.status === 1 ? "confirmed" : "failed",
+          status: sellConfirmed ? "confirmed" : "failed",
           volumeUsd: parseFloat(sellOut).toFixed(4),
         })
         .where(eq(transactionsTable.id, sellTxRecord.id));
 
-      if (sellReceipt.status === 1) {
+      if (sellConfirmed) {
         state.totalTradesThisSession++;
 
         // Update token stats
         const prevVolume = parseFloat(token.totalVolumeGenerated || "0");
-        const sellVolume = parseFloat(sellOut);
+        const cycleVolume = amount + parseFloat(sellOut); // buy LADY + sell LADY
+        const tokenBalanceFormatted = ethers.formatUnits(tokenBalance, token.decimals);
+        const impliedPrice = parseFloat(sellOut) > 0 && parseFloat(tokenBalanceFormatted) > 0
+          ? (parseFloat(sellOut) / parseFloat(tokenBalanceFormatted)).toFixed(10)
+          : token.lastPrice;
+
         await db
           .update(tokensTable)
           .set({
-            totalVolumeGenerated: (prevVolume + parseFloat(ethers.formatEther(amountWei)) + sellVolume).toFixed(6),
+            totalVolumeGenerated: (prevVolume + cycleVolume).toFixed(6),
             totalTrades: (token.totalTrades || 0) + 2,
-            lastPrice: (parseFloat(sellOut) / parseFloat(ethers.formatUnits(tokenBalance, token.decimals))).toFixed(10),
+            lastPrice: impliedPrice,
           })
           .where(eq(tokensTable.id, token.id));
 
-        // Update wallet stats
         await db
           .update(walletsTable)
           .set({ totalTradesExecuted: (walletRow.totalTradesExecuted || 0) + 2 })
           .where(eq(walletsTable.id, walletRow.id));
 
-        logger.info({ txHash: sellTx.hash, token: token.symbol }, "Sell confirmed");
+        logger.info({ txHash: sellTx.hash, token: token.symbol, ladyRecovered: sellOut }, "Sell confirmed");
+      } else {
+        logger.warn({ txHash: sellTx.hash, token: token.symbol }, "Sell tx landed but status != 1");
       }
     } catch (err: any) {
       logger.error({ err, token: token.symbol }, "Sell failed");
       await db.insert(transactionsTable).values({
-        txHash: "failed",
+        txHash: "error",
         tokenId: token.id,
         tokenAddress: token.address,
         tokenSymbol: token.symbol,
@@ -318,7 +339,7 @@ async function runCycle(): Promise<void> {
         amountOut: "0",
         volumeUsd: null,
         status: "failed",
-        errorMessage: err.message?.substring(0, 500) ?? "Unknown error",
+        errorMessage: (err.shortMessage ?? err.message ?? "Unknown error").substring(0, 500),
       });
     }
   } finally {
