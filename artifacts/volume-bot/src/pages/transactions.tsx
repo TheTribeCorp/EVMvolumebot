@@ -8,7 +8,7 @@ import { Copy, ExternalLink, Search } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Transactions() {
-  const { data: transactions, isLoading } = useListTransactions({ query: { limit: 100, refetchInterval: 10000, queryKey: getListTransactionsQueryKey({ limit: 100 }) } });
+  const { data: transactions, isLoading } = useListTransactions({ limit: 100 }, { query: { refetchInterval: 10000, queryKey: getListTransactionsQueryKey({ limit: 100 }) } });
   const [search, setSearch] = useState("");
 
   const filteredTxs = transactions?.filter(tx => 

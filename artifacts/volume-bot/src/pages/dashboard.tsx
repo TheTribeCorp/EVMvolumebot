@@ -20,8 +20,8 @@ import { Badge } from "@/components/ui/badge";
 export default function Dashboard() {
   const { data: status } = useGetBotStatus({ query: { refetchInterval: 3000, queryKey: getGetBotStatusQueryKey() } });
   const { data: summary } = useGetStatsSummary({ query: { refetchInterval: 5000, queryKey: getGetStatsSummaryQueryKey() } });
-  const { data: chartData } = useGetStatsChart({ query: { refetchInterval: 10000, queryKey: getGetStatsChartQueryKey() } });
-  const { data: transactions } = useListTransactions({ query: { limit: 10, refetchInterval: 5000, queryKey: getListTransactionsQueryKey({ limit: 10 }) } });
+  const { data: chartData } = useGetStatsChart(undefined, { query: { refetchInterval: 10000, queryKey: getGetStatsChartQueryKey() } });
+  const { data: transactions } = useListTransactions({ limit: 10 }, { query: { refetchInterval: 5000, queryKey: getListTransactionsQueryKey({ limit: 10 }) } });
 
   const startBot = useStartBot();
   const stopBot = useStopBot();

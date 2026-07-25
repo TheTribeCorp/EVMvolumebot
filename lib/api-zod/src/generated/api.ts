@@ -234,7 +234,9 @@ export const GetWalletBalanceParams = zod.object({
 export const GetWalletBalanceResponse = zod.object({
   "address": zod.string(),
   "ladyBalance": zod.string(),
-  "nativeBalance": zod.string()
+  "nativeBalance": zod.string(),
+  "hodlBalance": zod.string(),
+  "hodlGated": zod.boolean()
 })
 
 

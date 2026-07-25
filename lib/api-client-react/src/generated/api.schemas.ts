@@ -123,6 +123,8 @@ export interface WalletBalance {
   address: string;
   ladyBalance: string;
   nativeBalance: string;
+  hodlBalance: string;
+  hodlGated: boolean;
 }
 
 export type TransactionType = typeof TransactionType[keyof typeof TransactionType];

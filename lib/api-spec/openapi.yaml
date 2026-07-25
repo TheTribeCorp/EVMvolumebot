@@ -508,10 +508,16 @@ components:
           type: string
         nativeBalance:
           type: string
+        hodlBalance:
+          type: string
+        hodlGated:
+          type: boolean
       required:
         - address
         - ladyBalance
         - nativeBalance
+        - hodlBalance
+        - hodlGated
 
     Transaction:
       type: object

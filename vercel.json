@@ -1,0 +1,23 @@
+{
+  "buildCommand": "pnpm --filter @workspace/volume-bot run build",
+  "outputDirectory": "artifacts/volume-bot/dist",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "framework": null,
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/bot/tick",
+      "schedule": "* * * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

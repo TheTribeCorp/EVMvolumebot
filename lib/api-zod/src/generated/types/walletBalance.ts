@@ -10,4 +10,6 @@ export interface WalletBalance {
   address: string;
   ladyBalance: string;
   nativeBalance: string;
+  hodlBalance: string;
+  hodlGated: boolean;
 }

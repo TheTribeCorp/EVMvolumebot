@@ -20,6 +20,14 @@ export const botConfigTable = pgTable("bot_config", {
   marketCapTarget: text("market_cap_target"),
   volumeTarget: text("volume_target"),
   routerVersion: text("router_version").notNull().default("v2"),
+  // ── Bot runtime state (updated by start/stop/tick) ───────────────────────
+  running: boolean("running").notNull().default(false),
+  startedAt: timestamp("started_at"),
+  totalTradesThisSession: integer("total_trades_this_session")
+    .notNull()
+    .default(0),
+  lastErrorMessage: text("last_error_message"),
+  // ─────────────────────────────────────────────────────────────────────────
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
