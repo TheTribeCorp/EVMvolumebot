@@ -3,7 +3,7 @@ import { ethers } from "ethers";
 import { db } from "@workspace/db";
 import { walletsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { LADY_CHAIN, CONTRACTS, ERC20_ABI } from "../lib/chain.js";
+import { LADY_CHAIN, CONTRACTS, HODL_TOKEN, ERC20_ABI, checkHodlGate } from "../lib/chain.js";
 
 const router = Router();
 
@@ -100,22 +100,26 @@ router.get("/wallets/:id/balance", async (req, res) => {
 
   try {
     const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
-    const nativeBalance = await provider.getBalance(wallet.address);
-    const wladyContract = new ethers.Contract(CONTRACTS.wlady, ERC20_ABI, provider);
-    const wladyBalance = await (wladyContract as any).balanceOf(wallet.address) as bigint;
+    const [nativeBalance, hodlResult] = await Promise.all([
+      provider.getBalance(wallet.address),
+      checkHodlGate(wallet.address, provider),
+    ]);
 
     res.json({
       address: wallet.address,
       ladyBalance: ethers.formatEther(nativeBalance),
       nativeBalance: ethers.formatEther(nativeBalance),
+      hodlBalance: hodlResult.hodlBalance,
+      hodlGated: hodlResult.hodlGated,
     });
   } catch (err: any) {
     req.log.error({ err }, "Failed to fetch balance");
-    // Return zeros if RPC fails
     res.json({
       address: wallet.address,
       ladyBalance: "0",
       nativeBalance: "0",
+      hodlBalance: "0",
+      hodlGated: false,
     });
   }
 });

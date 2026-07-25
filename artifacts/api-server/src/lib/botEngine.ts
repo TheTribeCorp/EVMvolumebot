@@ -8,7 +8,7 @@ import {
 } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { logger } from "./logger.js";
-import { LADY_CHAIN, CONTRACTS, V2_ROUTER_ABI, ERC20_ABI, getRouterAddress } from "./chain.js";
+import { LADY_CHAIN, CONTRACTS, HODL_TOKEN, V2_ROUTER_ABI, ERC20_ABI, getRouterAddress, checkHodlGate } from "./chain.js";
 
 interface BotState {
   running: boolean;
@@ -17,6 +17,7 @@ interface BotState {
   totalTradesThisSession: number;
   errorMessage: string | null;
   intervalHandle: ReturnType<typeof setInterval> | null;
+  hodlUngatedWallets: Set<string>; // addresses that failed HODL gate this session
 }
 
 const state: BotState = {
@@ -26,6 +27,7 @@ const state: BotState = {
   totalTradesThisSession: 0,
   errorMessage: null,
   intervalHandle: null,
+  hodlUngatedWallets: new Set(),
 };
 
 export function getBotState() {
@@ -35,6 +37,7 @@ export function getBotState() {
     activeSessions: state.activeSessions,
     totalTradesThisSession: state.totalTradesThisSession,
     errorMessage: state.errorMessage,
+    hodlUngatedWallets: Array.from(state.hodlUngatedWallets),
   };
 }
 
@@ -67,12 +70,35 @@ export async function startBot(): Promise<void> {
     throw new Error(state.errorMessage);
   }
 
+  // ── HODL gate: at least one wallet must hold ≥ 1 HODL ───────────────────
+  const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
+  const gateResults = await Promise.all(
+    wallets.map((w) => checkHodlGate(w.address, provider).then((r) => ({ ...r, address: w.address }))),
+  );
+  const gatedWallets = gateResults.filter((r) => r.hodlGated);
+  const ungatedAddresses = gateResults.filter((r) => !r.hodlGated).map((r) => r.address);
+
+  if (gatedWallets.length === 0) {
+    const msg =
+      `No wallets hold the required HODL token (≥ 1 HODL). ` +
+      `Purchase at least 1 HODL (CA: ${HODL_TOKEN}) for each wallet before running volume.`;
+    state.errorMessage = msg;
+    throw new Error(msg);
+  }
+
+  if (ungatedAddresses.length > 0) {
+    logger.warn({ ungated: ungatedAddresses }, "Some wallets lack HODL — they will be skipped");
+    ungatedAddresses.forEach((a) => state.hodlUngatedWallets.add(a));
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   state.running = true;
   state.startedAt = new Date();
   state.totalTradesThisSession = 0;
   state.errorMessage = null;
+  state.hodlUngatedWallets = new Set(ungatedAddresses);
 
-  logger.info({ tokens: tokens.length, wallets: wallets.length }, "Bot started");
+  logger.info({ tokens: tokens.length, wallets: gatedWallets.length }, "Bot started");
 
   // Run immediately, then on interval
   runCycle().catch((err) => {
@@ -119,9 +145,34 @@ async function runCycle(): Promise<void> {
   const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
   const routerAddress = getRouterAddress(config.routerVersion);
 
+  // ── HODL gate: only use wallets that passed the gate ─────────────────────
+  const hodlChecks = await Promise.all(
+    wallets.map((w) => checkHodlGate(w.address, provider).then((r) => ({ ...r, wallet: w }))),
+  );
+  const eligibleWallets = hodlChecks
+    .filter((r) => {
+      if (!r.hodlGated) {
+        state.hodlUngatedWallets.add(r.wallet.address);
+        logger.warn(
+          { address: r.wallet.address, hodlBalance: r.hodlBalance },
+          `Wallet skipped — holds ${r.hodlBalance} HODL, need ≥ 1`,
+        );
+        return false;
+      }
+      state.hodlUngatedWallets.delete(r.wallet.address); // cleared if they topped up
+      return true;
+    })
+    .map((r) => r.wallet);
+
+  if (eligibleWallets.length === 0) {
+    logger.warn({ hodlToken: HODL_TOKEN }, "Cycle skipped — no wallets hold ≥ 1 HODL");
+    return;
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   // Pick a random token and wallet for this cycle
   const token = tokens[Math.floor(Math.random() * tokens.length)];
-  const walletRow = wallets[Math.floor(Math.random() * wallets.length)];
+  const walletRow = eligibleWallets[Math.floor(Math.random() * eligibleWallets.length)];
 
   const signer = new ethers.Wallet(walletRow.privateKey, provider);
   const router = new ethers.Contract(routerAddress, V2_ROUTER_ABI, signer);

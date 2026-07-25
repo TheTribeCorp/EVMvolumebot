@@ -8,6 +8,9 @@ export const LADY_CHAIN = {
   blockExplorer: "https://ladyscan.us",
 } as const;
 
+// HODL token — gating requirement: wallet must hold ≥ 1 HODL to run volume
+export const HODL_TOKEN = "0xAa3fA02cF04A97343131E875081fd62aBD9B6515";
+
 export const CONTRACTS = {
   // V2
   factory: "0x224531f8130A7F639444E17e1D43966dB1dEa431",
@@ -142,5 +145,34 @@ export function getRouterAddress(version: string): string {
       return CONTRACTS.swapRouter;
     default:
       return CONTRACTS.router;
+  }
+}
+
+/**
+ * Check whether an address holds at least 1 full HODL token.
+ * Returns { hodlBalance, hodlGated } where hodlGated = balance >= 1 HODL.
+ */
+export async function checkHodlGate(
+  address: string,
+  provider: import("ethers").JsonRpcProvider,
+): Promise<{ hodlBalance: string; hodlGated: boolean }> {
+  const hodl = new (await import("ethers")).ethers.Contract(
+    HODL_TOKEN,
+    ERC20_ABI,
+    provider,
+  );
+  try {
+    const [rawBalance, decimals] = await Promise.all([
+      (hodl as any).balanceOf(address) as Promise<bigint>,
+      (hodl as any).decimals() as Promise<number>,
+    ]);
+    const minBalance = BigInt(10) ** BigInt(decimals); // 1 full token
+    const hodlGated = (rawBalance as bigint) >= minBalance;
+    const { ethers } = await import("ethers");
+    const hodlBalance = ethers.formatUnits(rawBalance as bigint, decimals);
+    return { hodlBalance, hodlGated };
+  } catch {
+    // If the RPC call fails treat wallet as ungated so we don't silently allow it
+    return { hodlBalance: "0", hodlGated: false };
   }
 }
