@@ -3,7 +3,8 @@
  *
  * State is persisted in the database (botConfigTable) instead of memory.
  * The Vercel Cron job calls /api/bot/tick every minute; each invocation
- * runs one buy+sell cycle if running=true.
+ * checks whether enough time has passed (tradeIntervalSeconds) since the
+ * last cycle before executing a trade.
  */
 
 import { ethers } from "ethers";
@@ -13,12 +14,14 @@ import {
   tokensTable,
   walletsTable,
   transactionsTable,
+  whitelistedWalletsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import {
   LADY_CHAIN,
   CONTRACTS,
   HODL_TOKEN,
+  HODL_MIN_AMOUNT,
   V2_ROUTER_ABI,
   ERC20_ABI,
   getRouterAddress,
@@ -47,6 +50,26 @@ export async function getBotStatus() {
     errorMessage: config.lastErrorMessage,
     hodlUngatedWallets: [],
   };
+}
+
+// ── Whitelist helpers ─────────────────────────────────────────────────────────
+
+async function getWhitelistedAddresses(): Promise<Set<string>> {
+  const rows = await db.select().from(whitelistedWalletsTable);
+  return new Set(rows.map((r) => r.address.toLowerCase()));
+}
+
+/** Returns true if the wallet passes the HODL gate OR is whitelisted. */
+async function isWalletEligible(
+  address: string,
+  provider: ethers.JsonRpcProvider,
+  whitelist: Set<string>,
+): Promise<{ eligible: boolean; hodlBalance: string; whitelisted: boolean }> {
+  if (whitelist.has(address.toLowerCase())) {
+    return { eligible: true, hodlBalance: "whitelisted", whitelisted: true };
+  }
+  const { hodlBalance, hodlGated } = await checkHodlGate(address, provider);
+  return { eligible: hodlGated, hodlBalance, whitelisted: false };
 }
 
 // ── Start bot ────────────────────────────────────────────────────────────────
@@ -87,22 +110,25 @@ export async function startBot(): Promise<ReturnType<typeof getBotStatus>> {
     throw new Error("No active wallets configured.");
   }
 
-  // HODL gate: at least one wallet must hold ≥ 1 HODL
+  // HODL gate: at least one wallet must hold ≥ 10 HODL, or be whitelisted
   const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
+  const whitelist = await getWhitelistedAddresses();
+
   const gateResults = await Promise.all(
     wallets.map((w) =>
-      checkHodlGate(w.address, provider).then((r) => ({
+      isWalletEligible(w.address, provider, whitelist).then((r) => ({
         ...r,
         address: w.address,
       })),
     ),
   );
-  const gatedWallets = gateResults.filter((r) => r.hodlGated);
+  const eligibleWallets = gateResults.filter((r) => r.eligible);
 
-  if (gatedWallets.length === 0) {
+  if (eligibleWallets.length === 0) {
     const msg =
-      `No wallets hold the required HODL token (≥ 1 HODL). ` +
-      `Purchase at least 1 HODL (CA: ${HODL_TOKEN}) for each wallet before running volume.`;
+      `No wallets are eligible to run volume. ` +
+      `Each wallet must hold ≥ ${HODL_MIN_AMOUNT} HODL (CA: ${HODL_TOKEN}), ` +
+      `or be added to the admin whitelist.`;
     await db
       .update(botConfigTable)
       .set({ lastErrorMessage: msg })
@@ -143,12 +169,34 @@ export async function stopBot(): Promise<ReturnType<typeof getBotStatus>> {
 // ── Single trade cycle ────────────────────────────────────────────────────────
 
 /**
- * Runs one buy+sell cycle. Called by the Vercel Cron tick handler.
+ * Runs one buy+sell cycle. Called by the Vercel Cron tick handler every minute.
+ *
+ * Interval enforcement: the cycle is skipped if fewer than
+ * `config.tradeIntervalSeconds` have elapsed since the last completed cycle.
+ * This lets operators set intervals longer than 60 s even though Vercel Cron
+ * only supports per-minute scheduling.
+ *
  * Returns true if a cycle was executed, false if skipped.
  */
 export async function runSingleCycle(): Promise<boolean> {
   const [config] = await db.select().from(botConfigTable).limit(1);
   if (!config || !config.running) return false;
+
+  // ── Interval check ────────────────────────────────────────────────────────
+  if (config.lastTradeAt) {
+    const elapsedSeconds = (Date.now() - config.lastTradeAt.getTime()) / 1000;
+    if (elapsedSeconds < config.tradeIntervalSeconds) {
+      // Not enough time has passed yet — skip this tick.
+      return false;
+    }
+  }
+
+  // Claim this tick immediately to prevent a concurrent cron invocation from
+  // also proceeding while this one is running.
+  await db
+    .update(botConfigTable)
+    .set({ lastTradeAt: new Date() })
+    .where(eq(botConfigTable.id, config.id));
 
   const tokens = await db
     .select()
@@ -165,17 +213,18 @@ export async function runSingleCycle(): Promise<boolean> {
   const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
   const routerAddress = getRouterAddress(config.routerVersion);
 
-  // HODL gate check
-  const hodlChecks = await Promise.all(
+  // ── HODL gate + whitelist check ───────────────────────────────────────────
+  const whitelist = await getWhitelistedAddresses();
+  const eligibilityResults = await Promise.all(
     wallets.map((w) =>
-      checkHodlGate(w.address, provider).then((r) => ({
+      isWalletEligible(w.address, provider, whitelist).then((r) => ({
         ...r,
         wallet: w,
       })),
     ),
   );
-  const eligibleWallets = hodlChecks
-    .filter((r) => r.hodlGated)
+  const eligibleWallets = eligibilityResults
+    .filter((r) => r.eligible)
     .map((r) => r.wallet);
 
   if (eligibleWallets.length === 0) return false;

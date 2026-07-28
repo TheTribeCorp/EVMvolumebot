@@ -23,6 +23,7 @@ export const botConfigTable = pgTable("bot_config", {
   // ── Bot runtime state (updated by start/stop/tick) ───────────────────────
   running: boolean("running").notNull().default(false),
   startedAt: timestamp("started_at"),
+  lastTradeAt: timestamp("last_trade_at"),
   totalTradesThisSession: integer("total_trades_this_session")
     .notNull()
     .default(0),
@@ -106,3 +107,21 @@ export const insertTransactionSchema = createInsertSchema(
 ).omit({ id: true, createdAt: true });
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type Transaction = typeof transactionsTable.$inferSelect;
+
+// ── Whitelisted wallets ───────────────────────────────────────────────────────
+// Addresses in this table bypass the HODL gate requirement entirely.
+// Only an admin (verified by ADMIN_PASSWORD) can add/remove entries.
+export const whitelistedWalletsTable = pgTable("whitelisted_wallets", {
+  id: serial("id").primaryKey(),
+  address: text("address").notNull().unique(),
+  label: text("label"),
+  addedAt: timestamp("added_at").notNull().defaultNow(),
+});
+
+export const insertWhitelistedWalletSchema = createInsertSchema(
+  whitelistedWalletsTable,
+).omit({ id: true, addedAt: true });
+export type InsertWhitelistedWallet = z.infer<
+  typeof insertWhitelistedWalletSchema
+>;
+export type WhitelistedWallet = typeof whitelistedWalletsTable.$inferSelect;

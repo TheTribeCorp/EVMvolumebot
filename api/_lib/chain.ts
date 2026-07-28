@@ -8,8 +8,9 @@ export const LADY_CHAIN = {
   blockExplorer: "https://ladyscan.us",
 } as const;
 
-// HODL token — gating requirement: wallet must hold ≥ 1 HODL to run volume
+// HODL token — gating requirement: wallet must hold ≥ 10 HODL to run volume
 export const HODL_TOKEN = "0xAa3fA02cF04A97343131E875081fd62aBD9B6515";
+export const HODL_MIN_AMOUNT = 10; // minimum HODL tokens required
 
 export const CONTRACTS = {
   // V2
@@ -113,6 +114,10 @@ export function getRouterAddress(version: string): string {
   }
 }
 
+/**
+ * Checks whether an address holds at least HODL_MIN_AMOUNT (10) HODL tokens.
+ * Returns hodlBalance (formatted) and hodlGated (true = passes gate).
+ */
 export async function checkHodlGate(
   address: string,
   provider: import("ethers").JsonRpcProvider,
@@ -124,7 +129,8 @@ export async function checkHodlGate(
       (hodl as any).balanceOf(address) as Promise<bigint>,
       (hodl as any).decimals() as Promise<number>,
     ]);
-    const minBalance = BigInt(10) ** BigInt(decimals);
+    // Require >= 10 HODL (HODL_MIN_AMOUNT * 10^decimals)
+    const minBalance = BigInt(HODL_MIN_AMOUNT) * BigInt(10) ** BigInt(decimals);
     const hodlGated = (rawBalance as bigint) >= minBalance;
     const hodlBalance = ethers.formatUnits(rawBalance as bigint, decimals);
     return { hodlBalance, hodlGated };
