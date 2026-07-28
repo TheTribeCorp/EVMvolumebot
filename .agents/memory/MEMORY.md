@@ -1,0 +1,2 @@
+- [Vercel interval + HODL + whitelist](vercel-interval-hodl-whitelist.md) — cron stays at 1-min; interval enforced via lastTradeAt in DB. HODL gate = 10. Whitelist bypasses gate.
+- [Admin password pattern](admin-password-pattern.md) — ADMIN_PASSWORD env var; checked via X-Admin-Password header OR req.body.adminPassword in every admin endpoint.
