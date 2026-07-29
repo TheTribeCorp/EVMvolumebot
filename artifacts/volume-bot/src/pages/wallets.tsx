@@ -108,7 +108,7 @@ export default function Wallets() {
         <ShieldAlert className="h-4 w-4 text-yellow-400 mt-0.5 shrink-0" />
         <div className="text-xs font-mono text-yellow-300/80 leading-relaxed">
           <span className="font-bold text-yellow-400 uppercase tracking-widest">HODL Gate Active</span>
-          {" — "}Each wallet must hold <span className="text-yellow-300 font-bold">≥ 1 HODL</span> to run volume.
+          {" — "}Each wallet must hold <span className="text-yellow-300 font-bold">≥ 10 HODL</span> to run volume. Wallets without sufficient HODL are automatically skipped by the bot engine.
           Wallets without HODL are automatically skipped by the bot engine.
           <div className="mt-1.5 flex items-center gap-3">
             <span className="text-muted-foreground">CA:</span>

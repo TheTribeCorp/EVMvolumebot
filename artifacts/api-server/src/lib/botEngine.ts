@@ -70,7 +70,7 @@ export async function startBot(): Promise<void> {
     throw new Error(state.errorMessage);
   }
 
-  // ── HODL gate: at least one wallet must hold ≥ 1 HODL ───────────────────
+  // ── HODL gate: at least one wallet must hold ≥ 10 HODL ──────────────────
   const provider = new ethers.JsonRpcProvider(LADY_CHAIN.rpcUrl);
   const gateResults = await Promise.all(
     wallets.map((w) => checkHodlGate(w.address, provider).then((r) => ({ ...r, address: w.address }))),
