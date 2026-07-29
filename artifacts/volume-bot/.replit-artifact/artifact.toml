@@ -16,7 +16,7 @@ run = "pnpm --filter @workspace/volume-bot run dev"
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/volume-bot", "run", "build" ]
 serve = "static"
-publicDir = "artifacts/volume-bot/dist/public"
+publicDir = "artifacts/volume-bot/dist"
 
 [[services.production.rewrites]]
 from = "/*"
