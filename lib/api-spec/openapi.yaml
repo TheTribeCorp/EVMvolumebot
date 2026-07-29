@@ -362,10 +362,10 @@ components:
           description: Slippage in basis points (e.g. 100 = 1%)
         marketCapTarget:
           type: ["string", "null"]
-          description: Target market cap in USD
+          description: Target market cap in LADY
         volumeTarget:
           type: ["string", "null"]
-          description: Target 24h volume in USD
+          description: Target 24h volume in LADY
         routerVersion:
           type: string
           enum: [v2, v2alt, v3]

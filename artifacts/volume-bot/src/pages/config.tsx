@@ -175,7 +175,7 @@ export default function Config() {
               </div>
 
               <div className="space-y-2 pt-4 border-t border-border/50">
-                <Label htmlFor="marketCapTarget" className="text-xs uppercase tracking-widest text-muted-foreground">Market Cap Target (USD) - Optional</Label>
+                <Label htmlFor="marketCapTarget" className="text-xs uppercase tracking-widest text-muted-foreground">Market Cap Target (LADY) - Optional</Label>
                 <Input 
                   id="marketCapTarget" 
                   name="marketCapTarget"
@@ -186,7 +186,7 @@ export default function Config() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="volumeTarget" className="text-xs uppercase tracking-widest text-muted-foreground">Volume Target (USD) - Optional</Label>
+                <Label htmlFor="volumeTarget" className="text-xs uppercase tracking-widest text-muted-foreground">Volume Target (LADY) - Optional</Label>
                 <Input 
                   id="volumeTarget" 
                   name="volumeTarget"

@@ -62,8 +62,8 @@ export const GetBotConfigResponse = zod.object({
   "maxTradeAmount": zod.string().describe('Maximum LADY per trade'),
   "tradeIntervalSeconds": zod.number().describe('Seconds between trade cycles'),
   "slippageTolerance": zod.number().describe('Slippage in basis points (e.g. 100 = 1%)'),
-  "marketCapTarget": zod.string().nullable().describe('Target market cap in USD'),
-  "volumeTarget": zod.string().nullable().describe('Target 24h volume in USD'),
+  "marketCapTarget": zod.string().nullable().describe('Target market cap in LADY'),
+  "volumeTarget": zod.string().nullable().describe('Target 24h volume in LADY'),
   "routerVersion": zod.enum(['v2', 'v2alt', 'v3']),
   "updatedAt": zod.string()
 })
@@ -90,8 +90,8 @@ export const UpdateBotConfigResponse = zod.object({
   "maxTradeAmount": zod.string().describe('Maximum LADY per trade'),
   "tradeIntervalSeconds": zod.number().describe('Seconds between trade cycles'),
   "slippageTolerance": zod.number().describe('Slippage in basis points (e.g. 100 = 1%)'),
-  "marketCapTarget": zod.string().nullable().describe('Target market cap in USD'),
-  "volumeTarget": zod.string().nullable().describe('Target 24h volume in USD'),
+  "marketCapTarget": zod.string().nullable().describe('Target market cap in LADY'),
+  "volumeTarget": zod.string().nullable().describe('Target 24h volume in LADY'),
   "routerVersion": zod.enum(['v2', 'v2alt', 'v3']),
   "updatedAt": zod.string()
 })

@@ -20,12 +20,12 @@ export interface BotConfig {
   /** Slippage in basis points (e.g. 100 = 1%) */
   slippageTolerance: number;
   /**
-     * Target market cap in USD
+     * Target market cap in LADY
      * @nullable
      */
   marketCapTarget: string | null;
   /**
-     * Target 24h volume in USD
+     * Target 24h volume in LADY
      * @nullable
      */
   volumeTarget: string | null;

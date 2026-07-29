@@ -57,8 +57,8 @@ export default function Dashboard() {
 
       {/* Stats Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Volume (USD)" value={`$${summary?.totalVolumeUsd || '0.00'}`} icon={DollarSign} />
-        <StatCard title="24H Volume (USD)" value={`$${summary?.volume24hUsd || '0.00'}`} icon={Activity} />
+        <StatCard title="Total Volume (LADY)" value={`${summary?.totalVolumeUsd || '0.00'} LADY`} icon={DollarSign} />
+        <StatCard title="24H Volume (LADY)" value={`${summary?.volume24hUsd || '0.00'} LADY`} icon={Activity} />
         <StatCard title="Total Trades" value={summary?.totalTrades?.toLocaleString() || '0'} icon={ArrowRightLeft} />
         <StatCard title="Active Targets" value={`${summary?.activeTokens || 0} Tokens / ${summary?.activeWallets || 0} Wallets`} icon={Layers} />
       </div>
@@ -145,7 +145,7 @@ export default function Dashboard() {
                   </TableCell>
                   <TableCell className="font-mono">{tx.tokenSymbol}</TableCell>
                   <TableCell className="font-mono text-xs">{tx.walletAddress.slice(0, 6)}...{tx.walletAddress.slice(-4)}</TableCell>
-                  <TableCell className="text-right font-mono">${tx.volumeUsd || '0.00'}</TableCell>
+                  <TableCell className="text-right font-mono">{tx.volumeUsd || '0.00'} LADY</TableCell>
                   <TableCell>
                     <Badge 
                       variant={tx.status === 'confirmed' ? 'outline' : tx.status === 'failed' ? 'destructive' : 'secondary'}

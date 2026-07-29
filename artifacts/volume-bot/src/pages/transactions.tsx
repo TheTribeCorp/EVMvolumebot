@@ -51,7 +51,7 @@ export default function Transactions() {
                 <TableHead>Executing Node</TableHead>
                 <TableHead className="text-right">Amount In</TableHead>
                 <TableHead className="text-right">Amount Out</TableHead>
-                <TableHead className="text-right">Vol (USD)</TableHead>
+                <TableHead className="text-right">Vol (LADY)</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Hash</TableHead>
               </TableRow>
@@ -93,7 +93,7 @@ export default function Transactions() {
                       {parseFloat(tx.amountOut).toLocaleString(undefined, {maximumFractionDigits: 4})}
                     </TableCell>
                     <TableCell className="text-right font-mono font-medium text-primary">
-                      ${tx.volumeUsd ? parseFloat(tx.volumeUsd).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00'}
+                      {tx.volumeUsd ? parseFloat(tx.volumeUsd).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00'} LADY
                     </TableCell>
                     <TableCell>
                       <Badge 
