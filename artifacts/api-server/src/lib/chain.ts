@@ -8,7 +8,7 @@ export const LADY_CHAIN = {
   blockExplorer: "https://ladyscan.us",
 } as const;
 
-// HODL token — gating requirement: wallet must hold ≥ 1 HODL to run volume
+// HODL token — gating requirement: wallet must hold ≥ 10 HODL to run volume
 export const HODL_TOKEN = "0xAa3fA02cF04A97343131E875081fd62aBD9B6515";
 
 export const CONTRACTS = {
@@ -149,8 +149,8 @@ export function getRouterAddress(version: string): string {
 }
 
 /**
- * Check whether an address holds at least 1 full HODL token.
- * Returns { hodlBalance, hodlGated } where hodlGated = balance >= 1 HODL.
+ * Check whether an address holds at least 10 HODL tokens.
+ * Returns { hodlBalance, hodlGated } where hodlGated = balance >= 10 HODL.
  */
 export async function checkHodlGate(
   address: string,

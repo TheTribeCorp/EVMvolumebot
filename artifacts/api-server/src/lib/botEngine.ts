@@ -80,8 +80,8 @@ export async function startBot(): Promise<void> {
 
   if (gatedWallets.length === 0) {
     const msg =
-      `No wallets hold the required HODL token (≥ 1 HODL). ` +
-      `Purchase at least 1 HODL (CA: ${HODL_TOKEN}) for each wallet before running volume.`;
+      `No wallets hold the required HODL token (≥ 10 HODL). ` +
+      `Purchase at least 10 HODL (CA: ${HODL_TOKEN}) for each wallet before running volume.`;
     state.errorMessage = msg;
     throw new Error(msg);
   }
@@ -155,7 +155,7 @@ async function runCycle(): Promise<void> {
         state.hodlUngatedWallets.add(r.wallet.address);
         logger.warn(
           { address: r.wallet.address, hodlBalance: r.hodlBalance },
-          `Wallet skipped — holds ${r.hodlBalance} HODL, need ≥ 1`,
+          `Wallet skipped — holds ${r.hodlBalance} HODL, need ≥ 10`,
         );
         return false;
       }
@@ -165,7 +165,7 @@ async function runCycle(): Promise<void> {
     .map((r) => r.wallet);
 
   if (eligibleWallets.length === 0) {
-    logger.warn({ hodlToken: HODL_TOKEN }, "Cycle skipped — no wallets hold ≥ 1 HODL");
+    logger.warn({ hodlToken: HODL_TOKEN }, "Cycle skipped — no wallets hold ≥ 10 HODL");
     return;
   }
   // ─────────────────────────────────────────────────────────────────────────

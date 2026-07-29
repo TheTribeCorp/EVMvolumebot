@@ -254,7 +254,7 @@ function WalletRow({ wallet }: { wallet: any }) {
                 </p>
                 <p className="text-xs text-muted-foreground font-mono leading-relaxed">
                   This wallet holds <span className="text-red-400 font-bold">{parseFloat(hodlBalance).toFixed(4)} HODL</span> — needs{" "}
-                  <span className="text-white font-bold">≥ 1 HODL</span> to run volume.
+                  <span className="text-white font-bold">≥ 10 HODL</span> to run volume.
                   Purchase HODL using the contract address below, then this wallet will be automatically unlocked on the next cycle.
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
